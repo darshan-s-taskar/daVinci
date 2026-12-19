@@ -1512,10 +1512,59 @@ struct WorkspaceTestsMain {
             return NSAccessibility.unignoredChildren(from: children)
                 .filter { ($0 as? NSButton) === overflow }.count
         }
+        func describeElement(_ object: Any?) -> String {
+            guard let object else { return "nil" }
+            guard let element = object as? any NSAccessibilityProtocol else { return "non-AX object" }
+            let kind: String
+            switch object {
+            case is NSButton: kind = "button"
+            case is NSButtonCell: kind = "button cell"
+            case is NSStackView: kind = "stack"
+            case is NSView: kind = "view"
+            default: kind = "element"
+            }
+            let buttonIndex = card.headerControlButtons.firstIndex { $0 === (object as AnyObject) }
+            let cellIndex = card.headerControlButtons.firstIndex { $0.cell === (object as AnyObject) }
+            let identity = buttonIndex.map { " control[\($0)]" } ?? cellIndex.map { " cell[\($0)]" } ?? ""
+            return "\(kind)\(identity) id=\(String(reflecting: element.accessibilityIdentifier()))"
+                + " label=\(String(reflecting: element.accessibilityLabel()))"
+                + " role=\(String(describing: element.accessibilityRole()))"
+                + " element=\(element.isAccessibilityElement()) hidden=\(element.isAccessibilityHidden())"
+        }
+        func describeChildren(_ children: [Any]?) -> String {
+            guard let children else { return "nil" }
+            return "[" + children.map { describeElement($0) }.joined(separator: ", ") + "]"
+        }
+        func reportHierarchy(_ presentation: String) {
+            let children = header.accessibilityChildren()
+            let ordered = header.accessibilityChildrenInNavigationOrder()?.map { $0 as Any }
+            let unignored = NSAccessibility.unignoredChildren(from: ordered ?? children ?? [])
+            print("AX \(presentation) header=\(describeElement(header))")
+            print("AX \(presentation) header children=\(describeChildren(children))")
+            print("AX \(presentation) navigation order=\(describeChildren(ordered))")
+            print("AX \(presentation) unignored navigation=\(describeChildren(unignored))")
+            print("AX \(presentation) unignored children=\(describeChildren(NSAccessibility.unignoredChildren(from: children ?? [])))")
+            if let stack = card.headerControlButtons.first?.superview {
+                print("AX \(presentation) container=\(describeElement(stack)) hidden=\(stack.isHidden) alpha=\(stack.alphaValue)")
+                print("AX \(presentation) container children=\(describeChildren(stack.accessibilityChildren()))")
+                print("AX \(presentation) container order=\(describeChildren(stack.accessibilityChildrenInNavigationOrder()?.map { $0 as Any }))")
+            }
+            for button in card.headerControlButtons {
+                print("AX \(presentation) \(describeElement(button)) parent=\(describeElement(button.accessibilityParent()))")
+                print("AX \(presentation) hidden=\(button.isHidden) hiddenInHierarchy=\(button.isHiddenOrHasHiddenAncestor)"
+                    + " alpha=\(button.alphaValue) visibleRect=\(button.visibleRect) windowVisible=\(button.window?.isVisible == true)")
+                print("AX \(presentation) cell=\(describeElement(button.cell)) children=\(describeChildren(button.accessibilityChildren()))")
+                print("AX \(presentation) unignored control=\(describeChildren(NSAccessibility.unignoredChildren(from: [button])))")
+            }
+        }
+        let navigationCount = overflowCountInNavigation()
+        let overflowRole = overflow.accessibilityRole()
         reporter.check(
             "compact header: accessibility navigation offers More once as a button",
-            overflowCountInNavigation() == 1 && overflow.accessibilityRole() == .button
+            navigationCount == 1 && overflowRole == .button,
+            "count=\(navigationCount) (expected 1), role=\(String(describing: overflowRole)) (expected \(NSAccessibility.Role.button))"
         )
+        reportHierarchy("compact")
         reporter.check(
             "compact header: overflow menu offers every direct command",
             menu.items.map(\.title) == ["Split Right", "Split Down", "Zoom Pane", "Close"]
@@ -1567,6 +1616,7 @@ struct WorkspaceTestsMain {
             "compact header: widening removes More from accessibility navigation",
             overflowCountInNavigation() == 0
         )
+        reportHierarchy("full")
         reporter.check(
             "compact header: widening restores the original button states",
             card.headerControlButtons.count == originalButtons.count

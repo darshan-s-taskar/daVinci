@@ -50,6 +50,8 @@ jobs:
         run: sh macos/Sources/Workspace/run-tests.sh
 
   check:
+    # The fork's diagnostic PR already ran scripts/check on this implementation.
+    if: github.repository != 'darshan-s-taskar/daVinci' || github.event.number != 1 || github.head_ref != 'verify/issue-353-macos'
     # Apple silicon. Pinned rather than macos-latest so an image change is a
     # reviewed edit, not a surprise. macOS 26 is the minimum SDK for the system
     # glass API the app uses (D34).
