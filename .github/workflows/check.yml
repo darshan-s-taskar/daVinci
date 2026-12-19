@@ -74,3 +74,7 @@ jobs:
 
       - name: Check
         run: scripts/check
+
+      - name: Standalone Workspace tests
+        if: ${{ !cancelled() }}
+        run: sh macos/Sources/Workspace/run-tests.sh
