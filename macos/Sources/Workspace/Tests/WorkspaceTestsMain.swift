@@ -1506,6 +1506,16 @@ struct WorkspaceTestsMain {
                 + "symbolSizes=\(symbolSizes) (expected [\(chrome.symbolPointSize)]), "
                 + "cardLabel=\(String(reflecting: cardLabel)) (expected to contain \(String(reflecting: model.title)))"
         )
+        func overflowCountInNavigation() -> Int {
+            let children = header.accessibilityChildrenInNavigationOrder()?.map { $0 as Any }
+                ?? header.accessibilityChildren() ?? []
+            return NSAccessibility.unignoredChildren(from: children)
+                .filter { ($0 as? NSButton) === overflow }.count
+        }
+        reporter.check(
+            "compact header: accessibility navigation offers More once as a button",
+            overflowCountInNavigation() == 1 && overflow.accessibilityRole() == .button
+        )
         reporter.check(
             "compact header: overflow menu offers every direct command",
             menu.items.map(\.title) == ["Split Right", "Split Down", "Zoom Pane", "Close"]
@@ -1553,6 +1563,10 @@ struct WorkspaceTestsMain {
         )
 
         checkLayout(width: fullWidth, identifiers: directIDs)
+        reporter.check(
+            "compact header: widening removes More from accessibility navigation",
+            overflowCountInNavigation() == 0
+        )
         reporter.check(
             "compact header: widening restores the original button states",
             card.headerControlButtons.count == originalButtons.count
