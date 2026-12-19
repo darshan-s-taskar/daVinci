@@ -1487,14 +1487,24 @@ struct WorkspaceTestsMain {
             card.hitTest(hitPoint) === overflow
                 && (header.accessibilityHitTest(screenPoint) as? NSButton) === overflow
         )
+        let buttonLabel = overflow.accessibilityLabel()
+        let toolTip = overflow.toolTip
+        let isElement = overflow.isAccessibilityElement()
+        let action = overflow.action
+        let symbolSizes = card.headerControlSymbolSizes
+        let cardLabel = card.accessibilityLabel()
         reporter.check(
             "compact header: overflow button has an accessible name and the token symbol size",
-            overflow.accessibilityLabel() == "More Pane Controls"
-                && overflow.toolTip == "More Pane Controls"
-                && overflow.isAccessibilityElement()
-                && overflow.action != nil
-                && card.headerControlSymbolSizes == [chrome.symbolPointSize]
-                && card.accessibilityLabel()?.contains(model.title) == true
+            buttonLabel == "More Pane Controls"
+                && toolTip == "More Pane Controls"
+                && isElement
+                && action != nil
+                && symbolSizes == [chrome.symbolPointSize]
+                && cardLabel?.contains(model.title) == true,
+            "label=\(String(reflecting: buttonLabel)), toolTip=\(String(reflecting: toolTip)) (expected both 'More Pane Controls'), "
+                + "isAccessibilityElement=\(isElement) (expected true), action=\(String(describing: action)) (expected non-nil), "
+                + "symbolSizes=\(symbolSizes) (expected [\(chrome.symbolPointSize)]), "
+                + "cardLabel=\(String(reflecting: cardLabel)) (expected to contain \(String(reflecting: model.title)))"
         )
         reporter.check(
             "compact header: overflow menu offers every direct command",
