@@ -19,6 +19,15 @@ private final class Reporter {
 }
 
 @MainActor
+private final class AccessibilityPressProbe: NSObject {
+    private(set) var pressCount = 0
+
+    @objc func pressed(_ sender: NSButton) {
+        pressCount += 1
+    }
+}
+
+@MainActor
 private final class ResizeRecorder {
     var counts: [WorkspaceID: Int] = [:]
     var lastTick: [WorkspaceID: Int] = [:]
@@ -1565,6 +1574,25 @@ struct WorkspaceTestsMain {
             "count=\(navigationCount) (expected 1), role=\(String(describing: overflowRole)) (expected \(NSAccessibility.Role.button))"
         )
         reportHierarchy("compact")
+        // Probe AppKit's press implementation without opening the tracking menu.
+        do {
+            let originalTarget = overflow.target
+            let originalAction = overflow.action
+            let probe = AccessibilityPressProbe()
+            overflow.target = probe
+            overflow.action = #selector(AccessibilityPressProbe.pressed(_:))
+            defer {
+                overflow.target = originalTarget
+                overflow.action = originalAction
+            }
+            let allowed = overflow.isAccessibilitySelectorAllowed(
+                NSSelectorFromString("accessibilityPerformPress")
+            )
+            let pressed = overflow.accessibilityPerformPress()
+            // Give AppKit a chance to deliver a deferred action to the probe.
+            RunLoop.current.run(until: Date().addingTimeInterval(0.2))
+            print("AX compact press allowed=\(allowed) result=\(pressed) dispatchCount=\(probe.pressCount) (expected true, true, 1)")
+        }
         reporter.check(
             "compact header: overflow menu offers every direct command",
             menu.items.map(\.title) == ["Split Right", "Split Down", "Zoom Pane", "Close"]
